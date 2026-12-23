@@ -39,7 +39,7 @@ if pigtinylabs_has "fzf"; then
     fzf-file-widget() {
         local selected
         selected=$(
-            find . -not -path '*/\.git/*' \
+            command find . -not -path '*/\.git/*' \
                 -not -path '*/node_modules/*' \
                 2>/dev/null \
             | fzf \
@@ -61,7 +61,7 @@ if pigtinylabs_has "fzf"; then
     fzf-cd-widget() {
         local selected
         selected=$(
-            find . -type d \
+            command find . -type d \
                 -not -path '*/\.git/*' \
                 -not -path '*/node_modules/*' \
                 2>/dev/null \
@@ -93,7 +93,7 @@ hs() {
         echo "Dùng: hs <từ-khoá>"
         return 1
     fi
-    history | grep --color=auto -i "$1"
+    fc -l 1 | grep --color=auto -i -- "$1"
 }
 
 # Xoá một dòng khỏi history
@@ -104,12 +104,16 @@ hdel() {
         echo "Dùng: hdel <số-thứ-tự>"
         return 1
     fi
-    # Xoá khỏi file history
-    sed -i "${1}d" "$HISTFILE" 2>/dev/null || {
-        # macOS sed cần -i ''
-        sed -i '' "${1}d" "$HISTFILE"
-    }
-    echo "✓ Đã xoá dòng $1 khỏi history"
+    local entry="${history[$1]}"
+    if [[ -z "$entry" ]]; then
+        echo "Không có lệnh số $1 trong history"
+        return 1
+    fi
+    fc -RI
+    local HISTORY_IGNORE="${(b)entry}"
+    fc -W
+    fc -p "$HISTFILE" "$HISTSIZE" "$SAVEHIST"
+    echo "✓ Đã xoá khỏi history: $entry"
 }
 
 # Xoá toàn bộ history (hỏi xác nhận)

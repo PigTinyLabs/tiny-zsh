@@ -84,17 +84,18 @@ pigtinylabs_git_status() {
 #   Mặc định độ sâu = 3 (giữ lại 3 cấp thư mục cuối)
 pigtinylabs_short_path() {
     local depth="${1:-3}"
-    local path="${PWD/#$HOME/~}"
+    local current_path="${PWD/#$HOME/~}"
     
     # Nếu đường dẫn ngắn hơn depth thì giữ nguyên
-    local parts=(${(s:/:)path})
+    local parts=(${(s:/:)current_path})
     if (( ${#parts[@]} <= depth )); then
-        echo "$path"
+        echo "$current_path"
         return
     fi
     
     # Rút gọn các phần đầu thành chữ cái đầu
-    local result=""
+    local result="" i
+    [[ "$current_path" == /* ]] && result="/"
     local limit=$(( ${#parts[@]} - depth + 1 ))
     for (( i=1; i<limit; i++ )); do
         result+="${parts[i][1]}/"

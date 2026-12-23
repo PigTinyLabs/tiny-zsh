@@ -23,9 +23,16 @@ if pigtinylabs_has "docker" && docker compose version >/dev/null 2>&1; then
 elif pigtinylabs_has "docker-compose"; then
     dccmd="docker-compose"     # Docker Compose v1 (lệnh riêng)
 else
-    pigtinylabs_warn "Plugin docker-compose: không tìm thấy 'docker compose' hoặc 'docker-compose'"
-    return
+    return 0
 fi
+
+if [[ "$dccmd" == "docker compose" ]]; then
+    _pigtinylabs_compose() { docker compose "$@"; }
+else
+    _pigtinylabs_compose() { docker-compose "$@"; }
+fi
+
+PIGTINYLABS_COMPOSE_COMMAND="$dccmd"
 
 # ── Alias chính (giống hệt Oh My Zsh) ────────────────────────────────────────
 alias dco="$dccmd"                             # Lệnh gốc
@@ -67,13 +74,13 @@ alias dcconfigq="$dccmd config --quiet"        # Chỉ validate (không in ra)
 # Vào shell /bin/sh trong service đang chạy
 # Dùng: dcsh web
 dcsh() {
-    $dccmd exec "$1" /bin/sh
+    _pigtinylabs_compose exec "$1" /bin/sh
 }
 
 # Vào bash trong service đang chạy
 # Dùng: dcbash web
 dcbash() {
-    $dccmd exec "$1" /bin/bash
+    _pigtinylabs_compose exec "$1" /bin/bash
 }
 
 # Xem log của 1 service với số dòng tuỳ chỉnh
@@ -85,21 +92,21 @@ dctail() {
         echo "Dùng: dctail <service> [số-dòng]"
         return 1
     fi
-    $dccmd logs --tail="$lines" --follow "$service"
+    _pigtinylabs_compose logs --tail="$lines" --follow "$service"
 }
 
 # Restart 1 service cụ thể
 # Dùng: dcr1 web
 dcr1() {
     echo "Restart service: $1"
-    $dccmd restart "$1"
+    _pigtinylabs_compose restart "$1"
 }
 
 # Stop tất cả + xoá + start lại (hard reset)
 # Dùng: dcreset
 dcreset() {
     echo "⚠ Hard reset: down + up -d"
-    $dccmd down && $dccmd up -d
+    _pigtinylabs_compose down && _pigtinylabs_compose up -d
 }
 
 # Stop + xoá tất cả kể cả volume (dùng khi cần reset DB)
@@ -108,27 +115,27 @@ dcreset-volumes() {
     echo -n "⚠ Xoá tất cả kể cả VOLUME? [y/N] "
     read -r confirm
     [[ "$confirm" =~ ^[Yy]$ ]] || { echo "Đã huỷ"; return; }
-    $dccmd down --volumes
+    _pigtinylabs_compose down --volumes
     echo "✓ Xong. Chạy dcupd để start lại."
 }
 
 # Xem tài nguyên CPU/RAM của các container
 # Dùng: dcstats
 dcstats() {
-    docker stats $($dccmd ps -q)
+    docker stats $(_pigtinylabs_compose ps -q)
 }
 
 # Xem IP của 1 service
 # Dùng: dcip web
 dcip() {
     docker inspect --format='{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' \
-        "$($dccmd ps -q "$1")"
+        "$(_pigtinylabs_compose ps -q "$1")"
 }
 
 # In ra lệnh docker compose đang dùng (v1 hay v2)
 dcversion() {
-    echo "docker-compose command: $dccmd"
-    $dccmd version
+    echo "docker-compose command: $PIGTINYLABS_COMPOSE_COMMAND"
+    _pigtinylabs_compose version
 }
 
 unset dccmd

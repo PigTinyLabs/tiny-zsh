@@ -7,7 +7,7 @@
 # Xem toàn bộ alias: alias | grep "^dk"
 # =============================================================================
 
-pigtinylabs_has "docker" || { pigtinylabs_warn "Plugin docker: lệnh 'docker' không tìm thấy"; return; }
+pigtinylabs_has "docker" || return 0
 
 # ── Image ─────────────────────────────────────────────────────────────────────
 alias dki='docker image'

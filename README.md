@@ -7,9 +7,9 @@ Framework Zsh nhỏ gọn, dễ hiểu, dễ custom — viết bằng tiếng Vi
 ## Cài đặt
 
 ```bash
-git clone https://github.com/you/pigtinylabs.git ~/.pigtinylabs-src
+git clone https://github.com/PigTinyLabs/tiny-zsh.git ~/.pigtinylabs-src
 cd ~/.pigtinylabs-src
-sh install.sh
+bash install.sh
 ```
 
 Sau đó **khởi động lại terminal** hoặc chạy:
@@ -32,7 +32,8 @@ source ~/.zshrc
 │   └── zsh-config.zsh     ← Cấu hình Zsh cơ bản (completion, history, keybinds)
 │
 ├── themes/
-│   ├── minimal.zsh-theme  ← Theme mặc định: sạch + git status
+│   ├── tiny.zsh-theme     ← Theme mặc định
+│   ├── minimal.zsh-theme  ← Theme sạch + git status
 │   └── powerline.zsh-theme← Theme phong cách Powerline (cần Nerd Font)
 │
 └── plugins/
@@ -51,10 +52,10 @@ source ~/.zshrc
 Mở `~/.pigtinylabs/pigtinylabs.zsh`, tìm dòng:
 
 ```zsh
-export PIGTINYLABS_THEME="minimal"
+export PIGTINYLABS_THEME="tiny"
 ```
 
-Đổi thành tên theme khác. Theme có sẵn: `minimal`, `powerline`.
+Đổi thành tên theme khác. Theme có sẵn: `tiny`, `minimal`, `powerline`.
 
 Để **tạo theme mới**:
 
@@ -178,7 +179,7 @@ MY_COLOR="cyan"
 # Hàm build prompt (chạy mỗi khi hiện prompt)
 _pigtinylabs_precmd_prompt() {
     local path_part="%F{$MY_COLOR}%~%f"
-    local git_part=$(_pigtinylabs_git_prompt)   # Hàm có sẵn trong utils.zsh
+    local git_part=$(_pigtinylabs_git_prompt)   # Chép hàm này từ minimal.zsh-theme
     PROMPT="${path_part}${git_part}"$'\n'"${MY_SYMBOL} "
     RPROMPT="%F{240}%D{%H:%M}%f"
 }

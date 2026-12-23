@@ -16,10 +16,24 @@ git_current_branch() {
     git symbolic-ref --short HEAD 2>/dev/null || git rev-parse --short HEAD 2>/dev/null
 }
 
+git_default_branch() {
+    local remote_head
+    remote_head=$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null)
+    if [[ -n "$remote_head" ]]; then
+        echo "${remote_head#origin/}"
+    elif git show-ref --verify --quiet refs/heads/main; then
+        echo main
+    elif git show-ref --verify --quiet refs/heads/master; then
+        echo master
+    else
+        echo main
+    fi
+}
+
 # ── Cơ bản ───────────────────────────────────────────────────────────────────
 alias g='git'
 alias gst='git status'                         # NOTE: OMZ dùng gst, không phải gs
-alias gsts='git status --short'                # Status ngắn gọn (1 ký tự mỗi file)
+alias gss='git status --short'                 # Status ngắn gọn (1 ký tự mỗi file)
 
 # ── Add / Stage ───────────────────────────────────────────────────────────────
 alias ga='git add'
@@ -58,7 +72,7 @@ alias gbr='git branch --remote'                # Chỉ liệt kê remote branch
 # ── Checkout / Switch ────────────────────────────────────────────────────────
 alias gco='git checkout'
 alias gcob='git checkout -b'                   # Tạo branch mới: gcob feature/login
-alias gcom='git checkout $(git_default_branch 2>/dev/null || echo main)'
+alias gcom='git checkout $(git_default_branch)'
 alias gsw='git switch'
 alias gswc='git switch --create'               # Tạo + switch: gswc feature/login
 alias gswm='git switch main 2>/dev/null || git switch master'
@@ -187,7 +201,7 @@ alias grbo='git rebase --onto'
 # ── Merge ─────────────────────────────────────────────────────────────────────
 alias gm='git merge'
 alias gma='git merge --abort'
-alias gmom='git merge origin/main'             # NOTE: Đổi main → master nếu cần
+alias gmom='git merge origin/$(git_default_branch)'
 alias gmt='git mergetool --no-prompt'
 
 # ── Reset / Restore ───────────────────────────────────────────────────────────
@@ -230,12 +244,11 @@ alias grt='cd "$(git rev-parse --show-toplevel || echo .)"'
 # ── Hàm tiện ích (không có trong OMZ) ────────────────────────────────────────
 
 # Xoá tất cả branch đã merge vào main/master
-# NOTE: Đổi "main" thành "master" nếu repo dùng master
 gclean-branches() {
-    local main="${1:-main}"
+    local main="${1:-$(git_default_branch)}"
     echo "Xoá các branch đã merge vào '$main'..."
     git branch --merged "$main" \
-        | grep -vE "^\*|$main|master|develop" \
+        | grep -vE "^[*+]|^ *($main|main|master|develop)$" \
         | xargs -r git branch -d
     echo "✓ Xong"
 }
@@ -258,4 +271,4 @@ gblame() { git log --follow -p -- "$1" | head -80; }
 
 # So sánh branch hiện tại với branch khác
 # Dùng: gdiff main
-gdiff() { git diff "$(git_current_branch)".."${1:-main}"; }
+gdiff() { git diff "$(git_current_branch)".."${1:-$(git_default_branch)}"; }

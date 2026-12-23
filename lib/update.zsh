@@ -2,68 +2,82 @@
 # LIB/UPDATE.ZSH — Kiểm tra cập nhật framework
 # =============================================================================
 
-function pigtinylabs_check_update() {
-    # Bỏ qua nếu không phải là git repo (trường hợp cài bằng file zip)
-    if [[ ! -d "$PIGTINYLABS/.git" ]]; then
-        return
+zmodload zsh/datetime
+
+PIGTINYLABS_UPDATE_INTERVAL="${PIGTINYLABS_UPDATE_INTERVAL:-604800}"
+
+_pigtinylabs_git() {
+    git -C "$PIGTINYLABS" "$@" 2>/dev/null
+}
+
+_pigtinylabs_commits_behind() {
+    local upstream
+    upstream=$(_pigtinylabs_git rev-parse --abbrev-ref '@{upstream}') || return 1
+    _pigtinylabs_git rev-list --count "HEAD..$upstream"
+}
+
+_pigtinylabs_has_update() {
+    local behind
+    behind=$(_pigtinylabs_commits_behind) || return 1
+    (( behind > 0 ))
+}
+
+_pigtinylabs_fetch_quietly() {
+    local ssh_command="${GIT_SSH_COMMAND:-$(_pigtinylabs_git config core.sshCommand)}"
+    GIT_TERMINAL_PROMPT=0 \
+    GIT_SSH_COMMAND="${ssh_command:-ssh} -o BatchMode=yes -o ConnectTimeout=10" \
+        git -C "$PIGTINYLABS" fetch --quiet </dev/null >/dev/null 2>&1
+}
+
+_pigtinylabs_can_ask_user() {
+    [[ -o interactive && -t 0 && -t 1 && -z "$ZSH_EXECUTION_STRING" ]]
+}
+
+_pigtinylabs_ask_and_update() {
+    local flag_file="$1" answer pull_output
+
+    echo ""
+    echo "[pigtinylabs] 🌟 Có phiên bản mới của PigTinyLabsZSH!"
+    echo -n "[pigtinylabs] Bạn có muốn cập nhật ngay không? [Y/n] "
+    read -r answer || answer="n"
+    command rm -f "$flag_file"
+
+    if [[ -n "$answer" && "$answer" != [Yy] ]]; then
+        echo "[pigtinylabs] Đã bỏ qua cập nhật. Thông báo sẽ xuất hiện lại sau."
+    elif pull_output=$(git -C "$PIGTINYLABS" pull --ff-only 2>&1); then
+        echo "[pigtinylabs] ✅ Cập nhật thành công! Vui lòng khởi động lại terminal."
+    else
+        echo "[pigtinylabs] ❌ Cập nhật thất bại:"
+        echo "$pull_output"
+        echo "[pigtinylabs] Xử lý xong thì chạy: git -C ~/.pigtinylabs pull --ff-only"
     fi
+    echo ""
+}
 
-    local update_file="$PIGTINYLABS/.update-time"
-    local current_time=$(date +%s)
-    local check_interval=604800 # 7 ngày (60*60*24*7)
+pigtinylabs_check_update() {
+    [[ -e "$PIGTINYLABS/.git" ]] || return 0
 
-    # Đọc thời gian kiểm tra lần cuối
+    local time_file="$PIGTINYLABS/.update-time"
+    local flag_file="$PIGTINYLABS/.update-available"
     local last_check=0
-    if [[ -f "$update_file" ]]; then
-        last_check=$(cat "$update_file")
+
+    [[ -r "$time_file" ]] && last_check=$(<"$time_file")
+    [[ "$last_check" == <-> ]] || last_check=0
+
+    if (( EPOCHSECONDS - last_check > PIGTINYLABS_UPDATE_INTERVAL )); then
+        echo "$EPOCHSECONDS" >| "$time_file"
+        ( _pigtinylabs_fetch_quietly && _pigtinylabs_has_update && touch "$flag_file" ) &!
     fi
 
-    local elapsed=$(( current_time - last_check ))
-    
-    if (( elapsed > check_interval )); then
-        # Cập nhật thời gian kiểm tra (để không hỏi liên tục mỗi lần mở tab mới)
-        echo "$current_time" > "$update_file"
-        
-        # Chạy kiểm tra update ngầm
-        (
-            if git -C "$PIGTINYLABS" fetch origin >/dev/null 2>&1; then
-                local local_head=$(git -C "$PIGTINYLABS" rev-parse HEAD 2>/dev/null)
-                local remote_head=$(git -C "$PIGTINYLABS" rev-parse origin/main 2>/dev/null || git -C "$PIGTINYLABS" rev-parse origin/master 2>/dev/null)
-                
-                if [[ -n "$remote_head" && "$local_head" != "$remote_head" ]]; then
-                    # Tạo file flag báo có update
-                    touch "$PIGTINYLABS/.update-available"
-                fi
-            fi
-        ) &!
+    [[ -f "$flag_file" ]] || return 0
+
+    if ! _pigtinylabs_has_update; then
+        command rm -f "$flag_file"
+        return 0
     fi
 
-    # Nếu có file flag, hiện thông báo cho người dùng
-    if [[ -f "$PIGTINYLABS/.update-available" ]]; then
-        echo ""
-        echo "[pigtinylabs] 🌟 Có phiên bản mới của PigTinyLabsZSH!"
-        echo -n "[pigtinylabs] Bạn có muốn cập nhật ngay không? [Y/n] "
-        
-        # Đọc input từ terminal thay vì stdin chuẩn
-        local do_update
-        read -r do_update </dev/tty
-        
-        if [[ "$do_update" =~ ^[Yy]$ || -z "$do_update" ]]; then
-            echo "[pigtinylabs] Đang cập nhật..."
-            if git -C "$PIGTINYLABS" pull origin main 2>/dev/null || git -C "$PIGTINYLABS" pull origin master 2>/dev/null; then
-                echo "[pigtinylabs] ✅ Cập nhật thành công! Vui lòng khởi động lại terminal."
-                rm -f "$PIGTINYLABS/.update-available"
-                echo "$current_time" > "$update_file"
-            else
-                echo "[pigtinylabs] ❌ Cập nhật thất bại. Vui lòng kiểm tra ~/.pigtinylabs"
-            fi
-        else
-            echo "[pigtinylabs] Đã bỏ qua cập nhật. Thông báo sẽ xuất hiện lại sau."
-            # Bỏ qua lần này, xoá flag đi để sau 7 ngày mới check lại, hoặc có thể xoá luôn tuỳ logic
-            rm -f "$PIGTINYLABS/.update-available"
-        fi
-        echo ""
-    fi
+    _pigtinylabs_can_ask_user && _pigtinylabs_ask_and_update "$flag_file"
+    return 0
 }
 
 pigtinylabs_check_update

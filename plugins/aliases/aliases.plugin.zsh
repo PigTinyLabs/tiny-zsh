@@ -93,7 +93,7 @@ alias zrc='${EDITOR:-nano} ~/.zshrc'        # Mở .zshrc để sửa
 alias myzrc='${EDITOR:-nano} ~/.pigtinylabs/custom.zsh'  # Mở file custom
 
 # ── Tiện ích ──────────────────────────────────────────────────────────────────
-alias h='history | tail -50'    # 50 lệnh gần nhất
+alias h='fc -l -50'            # 50 lệnh gần nhất
 alias j='jobs -l'               # Xem background jobs
 alias path='echo $PATH | tr ":" "\n"'  # Xem PATH rõ ràng từng dòng
 alias now='date +"%Y-%m-%d %H:%M:%S"' # Giờ hiện tại
@@ -139,5 +139,5 @@ bak() {
 
 # Xem 10 lệnh dùng nhiều nhất
 topcmds() {
-    history | awk '{print $2}' | sort | uniq -c | sort -rn | head -10
+    fc -l 1 | awk '{print $2}' | sort | uniq -c | sort -rn | head -10
 }

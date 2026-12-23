@@ -3,7 +3,7 @@
 # PIGTINYLABS - Lightweight Zsh Framework
 # Cài đặt framework vào thư mục ~/.pigtinylabs
 # =============================================================================
-# CÁCH DÙNG: sh install.sh
+# CÁCH DÙNG: bash install.sh
 # =============================================================================
 
 set -e
